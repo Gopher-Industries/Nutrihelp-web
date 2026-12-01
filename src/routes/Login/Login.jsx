@@ -10,7 +10,7 @@ import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { UserContext } from "../../context/user.context"
 import { useDarkMode } from "../DarkModeToggle/DarkModeContext"
-import { useNavigate, useLocation } from "react-router-dom"
+import { useNavigate, useLocation, Link } from "react-router-dom"
 import { API_BASE_URL } from "../../utils/authApi"
 import { supabase } from "../../supabaseClient"
 
@@ -288,10 +288,6 @@ export default function Login() {
       console.error("Google sign-in error:", err)
       toast.error(err?.message || "Google sign-in failed. Please try again.")
     }
-  }
-
-  const handleForgotPasswordClick = () => {
-    navigate("/forgotPassword")
   }
 
   useEffect(() => {
@@ -658,9 +654,9 @@ export default function Login() {
                 Remember Me
               </label>
 
-              <a style={styles.forgotLink} onClick={handleForgotPasswordClick}>
+              <Link to="/forgot" style={styles.forgotLink}>
                 Forgot Password?
-              </a>
+              </Link>
             </div>
 
             <button type="submit" style={styles.mainBtn} disabled={loading || isRateLimited}>
@@ -679,13 +675,10 @@ export default function Login() {
           </form>
 
           <p style={styles.switchText}>
-            Don't have an account?
-            <span
-              style={styles.switchLink}
-              onClick={() => navigate("/Signup")}
-            >
-              {" "}Create Account
-            </span>
+            Don't have an account?{" "}
+            <Link to="/signup" style={styles.switchLink}>
+              Create Account
+            </Link>
           </p>
 
 
