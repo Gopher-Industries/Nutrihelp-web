@@ -1,0 +1,42 @@
+.assistant-page, .assistant-preview {
+  box-sizing: border-box;
+  max-width: 42rem;
+  margin: 1.5rem auto;
+  padding: 1.25rem;
+  color: var(--text-color, #19362e);
+  background: var(--card-background, #fff);
+  font: 1rem/1.55 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.assistant-page { border: 1px solid #bacdc5; border-radius: .75rem; }
+.assistant-page h1 { margin-top: 0; line-height: 1.2; }
+.assistant-page h2, .assistant-page h3, .assistant-page dt { margin-bottom: 0; }
+.assistant-page dd, .assistant-origin { margin: 0 0 .75rem; }
+.assistant-page dt { font-weight: 600; }
+.assistant-actions, .assistant-preview nav { display: flex; flex-wrap: wrap; gap: .75rem; }
+.assistant-page button, .assistant-preview button {
+  padding: .55rem 1rem;
+  border: 1px solid #41665a;
+  border-radius: .45rem;
+  background: white;
+  color: #214c3b;
+  font: inherit;
+  cursor: pointer;
+}
+.assistant-actions button:first-child { background: #20523f; color: white; }
+.assistant-page button:disabled { opacity: .55; cursor: default; }
+.assistant-page button:focus-visible, .assistant-preview button:focus-visible {
+  outline: 3px solid #1363ab; outline-offset: 3px;
+}
+.assistant-grant + .assistant-grant { border-top: 1px solid #bacdc5; margin-top: 1rem; }
+.assistant-home-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 62rem; margin: auto; padding: 1rem; border-bottom: 1px solid #bacdc5; font: 1.25rem system-ui, sans-serif; }
+a.assistant-nav-link { display: inline-block; flex: none; padding: .65rem .9rem; border-radius: .55rem; background: #20523f; color: white; font: 600 .95rem/1.35 system-ui, sans-serif; text-decoration: none; }
+a.assistant-nav-link:focus-visible { outline: 3px solid #1363ab; outline-offset: 3px; }
+.main-nav.with-assistant-link .nav-logo { position: static; transform: none; }
+.assistant-page blockquote { margin: 1rem 0; padding: .8rem 1rem; border-left: 3px solid #42755f; background: #eef6f0; color: #19362e; }
+@media (max-width: 930px) {
+  .main-nav.with-assistant-link { gap: .5rem; }
+  .main-nav.with-assistant-link .nav-desktop { display: none; }
+  .main-nav.with-assistant-link .nav-mobile { display: flex; order: -1; }
+  .main-nav.with-assistant-link .nav-logo img { max-width: 14vw; object-fit: contain; }
+}

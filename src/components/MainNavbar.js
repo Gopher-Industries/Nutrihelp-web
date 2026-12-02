@@ -4,6 +4,7 @@ import { useDarkMode } from "../routes/DarkModeToggle/DarkModeContext";
 import "../styles/mainNavbar.css";
 import UserIcon from "./user-stroke-rounded.tsx";
 import SideMenu from "./SideMenu";
+import AssistantNavLink from "../routes/Assistants/AssistantNavLink";
 import { fetchMyNotifications } from "../services/notificationApi";
 
 const RobotIcon = ({ size = 20 }) => (
@@ -57,6 +58,7 @@ const MainNavbar = () => {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const showAssistantLink = process.env.NODE_ENV === "development" && location.pathname === "/home";
 
   // Desktop dropdowns
   const [openMenu, setOpenMenu] = useState(null); // "more" | "settings" | "account" | null
@@ -187,7 +189,7 @@ const MainNavbar = () => {
         className={`main-header ${darkMode ? "dark-mode" : ""} ${scrolled ? "scrolled" : ""
           }`}
       >
-        <nav className="main-nav" ref={navRef} aria-label="Main">
+        <nav className={showAssistantLink ? "main-nav with-assistant-link" : "main-nav"} ref={navRef} aria-label="Main">
           {/* Logo -> Home */}
           <Link to="/home" className="nav-logo" aria-label="NutriHelp Home">
             <img src="/images/logo.png" alt="NutriHelp logo" />
@@ -331,6 +333,7 @@ const MainNavbar = () => {
             <HamburgerIcon />
           </button>
         </div>
+          {showAssistantLink && <AssistantNavLink />}
         </nav>
 
         {/* Mobile Drawer (overlay and side panel) */}

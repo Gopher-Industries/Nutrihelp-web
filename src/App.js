@@ -79,6 +79,12 @@ import AdminRecipeLibraryPage from "./routes/Admin/AdminRecipeLibraryPage";
 import { isAuthPath } from "./utils/ttsRouteUtils";
 import ElderlyUtilityHub from "./components/Accessibility/ElderlyUtilityHub";
 import ScrollToTop from "./components/ScrollToTop/ScrollToTop";
+import { assistantPreviewPath } from "./routes/Assistants/AssistantNavLink";
+
+const LocalAssistantJourney = process.env.NODE_ENV === "development"
+  ? React.lazy(() => import("./routes/Assistants/AssistantPreview").then(module => ({ default: module.AssistantJourney })))
+  : null;
+
 /* -------------------------------
    GLOBAL AUTHENTICATED LAYOUT
 -------------------------------- */
@@ -152,6 +158,15 @@ function App() {
       <ToastContainer />
 
       <Routes>
+        {LocalAssistantJourney && (
+          <Route path={assistantPreviewPath} element={
+            <AuthenticateRoute>
+              <React.Suspense fallback={<p>Loading…</p>}>
+                <LocalAssistantJourney />
+              </React.Suspense>
+            </AuthenticateRoute>
+          } />
+        )}
         <Route
           path="/"
           element={
