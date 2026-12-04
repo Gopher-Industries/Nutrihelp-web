@@ -1,0 +1,48 @@
+.not-found {
+  min-height: 70vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.not-found__card {
+  max-width: 480px;
+  text-align: center;
+}
+
+.not-found__code {
+  font-size: 72px;
+  font-weight: 700;
+  margin: 0;
+  color: #2563eb;
+}
+
+.not-found__title {
+  font-size: 28px;
+  margin: 8px 0 12px;
+}
+
+.not-found__text {
+  font-size: 17px;
+  line-height: 1.5;
+  color: #4b5563;
+  margin-bottom: 24px;
+}
+
+.not-found__button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 12px 24px;
+  border-radius: 10px;
+  background: #000;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.not-found__button:hover,
+.not-found__button:focus {
+  color: #fff;
+  opacity: 0.85;
+}
