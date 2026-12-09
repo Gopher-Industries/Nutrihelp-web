@@ -4,6 +4,7 @@
   "description": "These instructions will get you a copy of the web frontend up and running on your local machine for development and \r testing purposes.",
   "main": "index.js",
   "scripts": {
+    "preview:be04": "node scripts/preview-assistants.cjs",
     "test": "react-scripts test --watchAll=false",
     "start": "set NODE_OPTIONS=--openssl-legacy-provider && react-scripts start",
     "build": "react-scripts build"
