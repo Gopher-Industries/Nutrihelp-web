@@ -9,7 +9,6 @@ import { supabase } from "../../supabaseClient";
 import { useFormValidation } from "../../hooks/useFormValidation";
 import {
   validateEmail,
-  validatePassword,
   validatePhone,
   ERROR_MESSAGES,
 } from "../../utils/validationRules";
@@ -48,17 +47,37 @@ export default function SignUp() {
     if (!values.firstName.trim()) err.firstName = ERROR_MESSAGES.REQUIRED;
     if (!values.lastName.trim()) err.lastName = ERROR_MESSAGES.REQUIRED;
 
-    const emailErr = validateEmail(values.email);
+    const emailErr = validateEmail(values.email.trim());
     if (emailErr) err.email = emailErr;
 
-    const passErr = validatePassword(values.password);
-    if (passErr) err.password = passErr;
+    if (
+      values.password.length < 8 ||
+      !/[a-z]/.test(values.password) ||
+      !/[A-Z]/.test(values.password) ||
+      !/\d/.test(values.password) ||
+      !/[^A-Za-z0-9]/.test(values.password)
+    ) {
+      err.password =
+        "Password must be at least 8 characters and include uppercase, lowercase, number, and special character.";
+    }
 
     if (values.password !== values.confirmPassword)
       err.confirmPassword = ERROR_MESSAGES.PASSWORD_MISMATCH;
 
-    const phoneErr = validatePhone(values.phone);
+    const phoneErr = values.phone.trim()
+      ? validatePhone(values.phone.trim())
+      : ERROR_MESSAGES.REQUIRED;
     if (phoneErr) err.phone = phoneErr;
+
+    if (!values.address.trim()) {
+      err.address = ERROR_MESSAGES.REQUIRED;
+    } else if (values.address.trim().length < 10) {
+      err.address = "Address should be at least 10 characters long";
+    }
+
+    if (!values.privacyConsent) {
+      err.privacyConsent = "Privacy policy consent is required";
+    }
 
     return err;
   };
@@ -78,6 +97,8 @@ export default function SignUp() {
       lastName: "",
       email: "",
       phone: "",
+      address: "",
+      privacyConsent: false,
       password: "",
       confirmPassword: "",
     },
@@ -86,86 +107,73 @@ export default function SignUp() {
       setServerError("");
       try {
         const payload = {
-          name: `${values.firstName} ${values.lastName}`.trim(),
+          name: `${values.firstName.trim()} ${values.lastName.trim()}`,
+          first_name: values.firstName.trim(),
+          last_name: values.lastName.trim(),
           email: values.email.trim().toLowerCase(),
           password: values.password,
-          contact_number: values.phone || "0412345678",
-          address: "Placeholder address 123",
+          contact_number: values.phone.trim(),
+          address: values.address.trim(),
+          privacy_consent: values.privacyConsent,
         };
 
-        const res = await fetch(`${API_BASE_URL}/api/signup`, {
+        const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
 
-        if (!res.ok) {
-          const text = await res.text();
-          let msg = `Sign up failed (HTTP ${res.status})`;
-          try {
-            const data = JSON.parse(text);
+        const data = (await parseJsonSafe(res)) || {};
+        if (!res.ok || data.success === false) {
+          const message =
+            (typeof data.error === "string" ? data.error : data.error?.message) ||
+            data.message ||
+            `Sign up failed (HTTP ${res.status})`;
+          const code = data.error?.code || data.code;
 
-            if (typeof data.error === "string") {
-              if (
-                data.error.toLowerCase().includes("user already exists") ||
-                data.error.toLowerCase().includes("email already")
-              ) {
-                setErrors({
-                  email: "An account with this email already exists.",
-                });
-                return;
-              }
-              if (
-                data.error.toLowerCase().includes("weak_password") ||
-                data.error.toLowerCase().includes("weak password")
-              ) {
-                setErrors({
-                  password:
-                    "Password is too weak. Please choose a stronger password.",
-                });
-                return;
-              }
-            }
-
-            if (data.errors && Array.isArray(data.errors)) {
-              const fieldErrors = {};
-              data.errors.forEach((err) => {
-                const rawField = err.param || err.path || err.field;
-                const errMsg = err.msg || err.message;
-
-                if (rawField === "email") fieldErrors.email = errMsg;
-                if (rawField === "password") {
-                  if (errMsg && errMsg.toLowerCase().includes("weak")) {
-                    fieldErrors.password =
-                      "Password is too weak. Please choose a stronger password.";
-                  } else {
-                    fieldErrors.password = errMsg;
-                  }
-                }
-                if (rawField === "contact_number" || rawField === "phone") {
-                  fieldErrors.phone = errMsg;
-                }
-                if (rawField === "name") {
-                  fieldErrors.firstName = fieldErrors.firstName ?? errMsg;
-                  fieldErrors.lastName = fieldErrors.lastName ?? errMsg;
-                }
-                if (rawField === "address") {
-                  msg = errMsg || msg;
-                }
-              });
-
-              if (Object.keys(fieldErrors).length > 0) {
-                setErrors(fieldErrors);
-                return;
-              }
-            }
-
-            msg = data.error || data.message || msg;
-          } catch {
-            if (text) msg = text;
+          if (/user already exists|email already/i.test(message)) {
+            setErrors({ email: "An account with this email already exists." });
+            return;
+          }
+          if (code === "WEAK_PASSWORD" || /weak[_ ]password/i.test(message)) {
+            setErrors({
+              password: "Password is too weak. Please choose a stronger password.",
+            });
+            return;
           }
 
-          setServerError(msg);
+          const fieldMap = {
+            name: "firstName",
+            first_name: "firstName",
+            last_name: "lastName",
+            email: "email",
+            password: "password",
+            contact_number: "phone",
+            phone: "phone",
+            address: "address",
+            privacy_consent: "privacyConsent",
+          };
+          const fieldErrors = {};
+          const generalErrors = [];
+          if (Array.isArray(data.errors)) {
+            data.errors.forEach((error) => {
+              const field = fieldMap[error.path || error.param || error.field];
+              const errorMessage = error.msg || error.message;
+              if (!errorMessage) return;
+              if (field) {
+                fieldErrors[field] = fieldErrors[field] || errorMessage;
+              } else {
+                generalErrors.push(errorMessage);
+              }
+            });
+          }
+
+          if (Object.keys(fieldErrors).length > 0) setErrors(fieldErrors);
+          if (generalErrors.length > 0) {
+            setServerError(generalErrors.join(" "));
+          } else if (Object.keys(fieldErrors).length === 0) {
+            setServerError(message);
+          }
           return;
         }
 
@@ -177,8 +185,7 @@ export default function SignUp() {
           return;
         }
 
-        const data = await parseJsonSafe(res);
-        setServerError(data.error || `Sign up failed (HTTP ${res.status})`);
+        setServerError(`Sign up failed (HTTP ${res.status})`);
       } catch (error) {
         console.error("Sign up request failed:", error);
         setServerError(
@@ -430,8 +437,9 @@ export default function SignUp() {
             {/* FIRST + LAST NAME */}
             <div style={styles.row} className="row">
               <div style={styles.field}>
-                <label style={styles.label}>First Name</label>
+                <label htmlFor="firstName" style={styles.label}>First Name</label>
                 <input
+                  id="firstName"
                   name="firstName"
                   style={styles.input("firstName")}
                   placeholder="Enter first name"
@@ -446,8 +454,9 @@ export default function SignUp() {
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Last Name</label>
+                <label htmlFor="lastName" style={styles.label}>Last Name</label>
                 <input
+                  id="lastName"
                   name="lastName"
                   style={styles.input("lastName")}
                   placeholder="Enter last name"
@@ -465,8 +474,9 @@ export default function SignUp() {
             {/* EMAIL + PHONE */}
             <div style={styles.row} className="row">
               <div style={styles.field}>
-                <label style={styles.label}>Email</label>
+                <label htmlFor="email" style={styles.label}>Email</label>
                 <input
+                  id="email"
                   name="email"
                   style={styles.input("email")}
                   placeholder="Enter your email"
@@ -478,8 +488,9 @@ export default function SignUp() {
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Phone Number</label>
+                <label htmlFor="phone" style={styles.label}>Phone Number</label>
                 <input
+                  id="phone"
                   name="phone"
                   style={styles.input("phone")}
                   placeholder="Enter phone number"
@@ -491,12 +502,28 @@ export default function SignUp() {
               </div>
             </div>
 
+            <div style={{ marginBottom: "14px" }}>
+              <label htmlFor="address" style={styles.label}>Address</label>
+              <input
+                id="address"
+                name="address"
+                style={styles.input("address")}
+                placeholder="Enter your address"
+                autoComplete="street-address"
+                onChange={handleChange}
+                onBlur={handleBlur}
+                value={form.address}
+              />
+              <FieldError error={errors.address} touched={touched.address} />
+            </div>
+
             {/* PASSWORD + CONFIRM */}
             <div style={styles.row} className="row">
               <div style={styles.field}>
-                <label style={styles.label}>Password</label>
+                <label htmlFor="password" style={styles.label}>Password</label>
                 <div style={styles.passwordWrap}>
                   <input
+                    id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     style={styles.input("password")}
@@ -520,9 +547,10 @@ export default function SignUp() {
               </div>
 
               <div style={styles.field}>
-                <label style={styles.label}>Confirm Password</label>
+                <label htmlFor="confirmPassword" style={styles.label}>Confirm Password</label>
                 <div style={styles.passwordWrap}>
                   <input
+                    id="confirmPassword"
                     name="confirmPassword"
                     type={showConfirmPassword ? "text" : "password"}
                     style={styles.input("confirmPassword")}
@@ -550,8 +578,25 @@ export default function SignUp() {
               </div>
             </div>
 
+            <div style={{ marginBottom: "14px" }}>
+              <label style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <input
+                  name="privacyConsent"
+                  type="checkbox"
+                  checked={form.privacyConsent}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                />
+                I agree to the Privacy Policy.
+              </label>
+              <FieldError
+                error={errors.privacyConsent}
+                touched={touched.privacyConsent}
+              />
+            </div>
+
             {serverError && (
-              <p style={{ ...styles.error, marginTop: 8 }}>{serverError}</p>
+              <p role="alert" style={{ ...styles.error, marginTop: 8 }}>{serverError}</p>
             )}
 
             <button

@@ -17,6 +17,27 @@ npm install
 npm start
 ```
 
+## Local registration
+
+Set `REACT_APP_API_BASE_URL=http://localhost:8081` in your local `.env` when using
+the API's HTTP development server, then restart the frontend. The signup form
+uses `POST /api/auth/register`; it sends the user's name, email, password, phone,
+address, and explicit `privacy_consent`. Address must contain at least 10
+characters. Passwords require at least 8 characters, including uppercase,
+lowercase, a number, and a special character. Successful registration returns the
+user to `/login`.
+
+The backend needs a working Supabase connection for real account creation and
+login. Changing the signup endpoint does not resolve Supabase DNS or connection
+errors. Check the registration response in the browser's Network panel when
+diagnosing failures.
+
+Run the registration regression tests without a live database:
+
+```sh
+npm test -- --runInBand --runTestsByPath src/routes/SignUp/SignUp.test.jsx
+```
+
 ## Nutrihelp Frontend PR Submission Guidelines
 
 ### 1. Preparation Before Submission
