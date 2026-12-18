@@ -13,6 +13,8 @@ import { useDarkMode } from "../DarkModeToggle/DarkModeContext"
 import { useNavigate, useLocation, Link } from "react-router-dom"
 import { API_BASE_URL } from "../../utils/authApi"
 import { supabase } from "../../supabaseClient"
+import GuestPrivacyNotice from "../../components/GuestMode/GuestPrivacyNotice"
+import { GUEST_HOME_PATH, createGuestSession, isGuestModeEnabled } from "../../utils/guestMode"
 
 const LOGIN_RATE_LIMIT_UNTIL_KEY = "nutrihelp_login_rate_limit_until_v1"
 const DEFAULT_RATE_LIMIT_MS = 60 * 1000
@@ -86,6 +88,8 @@ export default function Login() {
   // ADDED / MERGED logic state & context
   const [loading, setLoading] = useState(false)
   const { setCurrentUser } = useContext(UserContext)
+  const [showGuestNotice, setShowGuestNotice] = useState(false)
+  const guestModeEnabled = isGuestModeEnabled()
   const { darkMode } = useDarkMode()
   const navigate = useNavigate()
 
@@ -260,6 +264,13 @@ export default function Login() {
     setLoading(false)
   }
 }
+
+  // Guest demo mode (on unless REACT_APP_GUEST_MODE === "false")
+  const handleGuestAccept = () => {
+    setShowGuestNotice(false)
+    setCurrentUser(createGuestSession())
+    navigate(GUEST_HOME_PATH)
+  }
 
   // keep Google sign-in logic from old code (unchanged)
   const handleGoogleSignIn = async (event) => {
@@ -716,8 +727,24 @@ export default function Login() {
               <span style={styles.socialBtnLabel}>Continue with Google</span>
             </button>
           </div>
+
+          {guestModeEnabled ? (
+            <div style={{ ...styles.socialBox, marginTop: "12px" }}>
+              <button
+                type="button"
+                style={styles.socialBtn}
+                className="login-social-btn"
+                onClick={() => setShowGuestNotice(true)}
+              >
+                <span style={styles.socialBtnLabel}>Continue as Guest</span>
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
+      {guestModeEnabled && showGuestNotice ? (
+        <GuestPrivacyNotice onAccept={handleGuestAccept} onCancel={() => setShowGuestNotice(false)} />
+      ) : null}
     </div>
   )
 }
