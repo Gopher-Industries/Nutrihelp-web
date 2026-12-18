@@ -6,6 +6,14 @@ import React, {
   useRef,
   useState,
 } from "react";
+import {
+  clearGuestData,
+  isGuestExpired,
+  isGuestModeEnabled,
+  restoreGuestSession,
+  sanitizeGuestSession,
+  saveGuestSession,
+} from "../utils/guestMode";
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "https://localhost:8443";
 const DEFAULT_SESSION_TTL_MS = 180 * 60 * 1000;
@@ -105,6 +113,11 @@ function readStoredUser() {
     sessionExpiresAt,
     rememberMe: Boolean(candidate.rememberMe || localUser),
   };
+}
+
+// Real session first; a guest session is only considered when the guest flag is on.
+function readInitialUser() {
+  return readStoredUser() || (isGuestModeEnabled() ? restoreGuestSession() : null);
 }
 
 function clearLocalSession() {
@@ -269,9 +282,9 @@ async function parseJsonSafe(response) {
 }
 
 export const UserProvider = ({ children }) => {
-  const [currentUser, setCurrentUserState] = useState(() => readStoredUser());
+  const [currentUser, setCurrentUserState] = useState(() => readInitialUser());
   const [authReady, setAuthReady] = useState(false);
-  const currentUserRef = useRef(readStoredUser());
+  const currentUserRef = useRef(readInitialUser());
   const logoutTimerRef = useRef(null);
   const refreshTimerRef = useRef(null);
   const refreshPromiseRef = useRef(null);
@@ -290,13 +303,32 @@ export const UserProvider = ({ children }) => {
 
   const applyUserState = useCallback(
     (user) => {
+      const previousUser = currentUserRef.current;
       currentUserRef.current = user;
       setCurrentUserState(user);
 
       clearTimers();
 
+      // Leaving a guest session (exit, expiry, or a real login) wipes guest data.
+      if (previousUser?.isGuest && !user?.isGuest) {
+        clearGuestData(previousUser);
+      }
+
       if (!user) {
-        clearAllSessionStorage();
+        if (!previousUser?.isGuest) {
+          clearAllSessionStorage();
+        }
+        return;
+      }
+
+      // Guest sessions: own storage key, fixed expiry timer, no tokens, no refresh.
+      if (user.isGuest) {
+        saveGuestSession(user);
+        logoutTimerRef.current = setTimeout(() => {
+          clearGuestData(user);
+          currentUserRef.current = null;
+          setCurrentUserState(null);
+        }, Math.max(0, user.expiresAt - Date.now()));
         return;
       }
 
@@ -342,6 +374,11 @@ export const UserProvider = ({ children }) => {
   );
 
   const refreshSession = useCallback(async () => {
+    // Guest sessions have no tokens: never refresh and never log out on API errors.
+    if (currentUserRef.current?.isGuest) {
+      return null;
+    }
+
     const storedUser = currentUserRef.current || readStoredUser();
     if (!storedUser?.refreshToken) {
       return null;
@@ -436,6 +473,19 @@ export const UserProvider = ({ children }) => {
   }, [applyUserState]);
 
   const verifyStoredSession = useCallback(async () => {
+    // Guest sessions are mock and local: nothing to verify against the backend.
+    const guestUser = currentUserRef.current?.isGuest ? currentUserRef.current : null;
+    if (guestUser) {
+      if (isGuestExpired(guestUser)) {
+        applyUserState(null);
+        setAuthReady(true);
+        return null;
+      }
+      applyUserState(guestUser);
+      setAuthReady(true);
+      return guestUser;
+    }
+
     const storedUser = readStoredUser();
 
     if (!storedUser?.token) {
@@ -553,6 +603,11 @@ export const UserProvider = ({ children }) => {
     };
 
     const onStorage = () => {
+      // A guest session stays as long as its stored copy is still valid.
+      if (currentUserRef.current?.isGuest && restoreGuestSession()) {
+        return;
+      }
+
       const storedUser = readStoredUser();
       currentUserRef.current = storedUser;
       setCurrentUserState(storedUser);
@@ -584,13 +639,47 @@ export const UserProvider = ({ children }) => {
     };
   }, [clearTimers, refreshSession, scheduleRefresh, verifyStoredSession]);
 
+  // Guest only: timers can be throttled while a tab sleeps, so re-check the
+  // fixed expiry whenever the tab becomes active again.
+  useEffect(() => {
+    if (!isGuestModeEnabled()) return undefined;
+
+    const expireGuestIfNeeded = () => {
+      const guestUser = currentUserRef.current;
+      if (guestUser?.isGuest && isGuestExpired(guestUser)) {
+        clearTimers();
+        clearGuestData(guestUser);
+        currentUserRef.current = null;
+        setCurrentUserState(null);
+      }
+    };
+
+    document.addEventListener("visibilitychange", expireGuestIfNeeded);
+    window.addEventListener("focus", expireGuestIfNeeded);
+    return () => {
+      document.removeEventListener("visibilitychange", expireGuestIfNeeded);
+      window.removeEventListener("focus", expireGuestIfNeeded);
+    };
+  }, [clearTimers]);
+
   const setCurrentUser = useCallback(
     (userOrUpdater, options = undefined) => {
-      const previousUser = currentUserRef.current;
+      const currentSessionUser = currentUserRef.current;
+      // A guest must never leak its fields into a real session.
+      const previousUser = currentSessionUser?.isGuest ? null : currentSessionUser;
       const nextUser =
         typeof userOrUpdater === "function"
-          ? userOrUpdater(previousUser)
+          ? userOrUpdater(currentSessionUser)
           : userOrUpdater;
+
+      if (nextUser?.isGuest) {
+        const guestSession = isGuestModeEnabled() ? sanitizeGuestSession(nextUser) : null;
+        if (guestSession && !isGuestExpired(guestSession)) {
+          applyUserState(guestSession);
+          setAuthReady(true);
+        }
+        return;
+      }
 
       if (!nextUser) {
         applyUserState(null);

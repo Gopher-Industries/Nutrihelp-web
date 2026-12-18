@@ -79,6 +79,8 @@ import AdminRecipeLibraryPage from "./routes/Admin/AdminRecipeLibraryPage";
 import { isAuthPath } from "./utils/ttsRouteUtils";
 import ElderlyUtilityHub from "./components/Accessibility/ElderlyUtilityHub";
 import ScrollToTop from "./components/ScrollToTop/ScrollToTop";
+import GuestBanner from "./components/GuestMode/GuestBanner";
+import GuestRouteGate from "./components/GuestMode/GuestRouteGate";
 import NotFound from "./routes/NotFound/NotFound";
 /* -------------------------------
    GLOBAL AUTHENTICATED LAYOUT
@@ -152,6 +154,9 @@ function App() {
 
       <ToastContainer />
 
+      <GuestBanner />
+
+      <GuestRouteGate>
       <Routes>
         <Route
           path="/"
@@ -612,6 +617,7 @@ function App() {
         />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </GuestRouteGate>
     </Router>
   );
 }
